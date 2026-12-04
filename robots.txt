@@ -1,7 +1,7 @@
 # ==============================================================================
 # Sri Sai Enterprises (ಶ್ರೀ ಸಾಯಿ ಎಂಟರ್ ಪ್ರೈಸಸ್) - Estd. 1989
 # Premier Building Plan Approvals, Architecture & Land Surveying in Bengaluru
-# Live URL: https://sarva-dharma.github.io/srisaienterprises/
+# Live URL: https://srisaienterprises.net/
 # Robots Exclusion Protocol & Generative Engine Optimization (GEO) Bot Directive
 # ==============================================================================
 
@@ -96,5 +96,5 @@ Disallow: /audit_screenshots/
 # ------------------------------------------------------------------------------
 # 4. XML Sitemap Location & Host Declaration
 # ------------------------------------------------------------------------------
-Sitemap: https://sarva-dharma.github.io/srisaienterprises/sitemap.xml
-Host: sarva-dharma.github.io
+Sitemap: https://srisaienterprises.net/sitemap.xml
+Host: srisaienterprises.net

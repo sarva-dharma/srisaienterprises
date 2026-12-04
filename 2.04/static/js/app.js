@@ -7,7 +7,43 @@ document.addEventListener('DOMContentLoaded', () => {
   initTabs();
   initSearchAndFilter();
   initEnquiryForm();
+  initDynamicBackend();
+  initSanctionEstimator();
 });
+
+const API_BASE = '/api';
+
+async function apiFetch(path, options = {}) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      signal: controller.signal,
+      ...options
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    return data;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatINR(amount) {
+  const num = Number(amount) || 0;
+  return '₹' + Math.round(num).toLocaleString('en-IN');
+}
 
 /**
  * 1. TAB ROUTING & NAVIGATION
@@ -183,8 +219,10 @@ function initEnquiryForm() {
   const plotInput = document.getElementById('enquiry-plot');
   const notesInput = document.getElementById('enquiry-notes');
 
+  const btnSubmitApi = document.getElementById('btn-submit-api');
   const btnSubmitMail = document.getElementById('btn-submit-mail');
   const btnCopyDetails = document.getElementById('btn-copy-details');
+  const apiResultBanner = document.getElementById('enquiry-api-result');
 
   // Service selection from Service Tiles
   const tileEnquireButtons = document.querySelectorAll('.btn-tile-enquire');
@@ -222,6 +260,66 @@ function initEnquiryForm() {
     const notes = notesInput ? notesInput.value.trim() : '';
 
     return { name, phone, service, area, plot, notes };
+  }
+
+  // Action 0: Submit directly to Flask Backend (/api/leads)
+  if (btnSubmitApi) {
+    btnSubmitApi.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const data = getEnquiryDetails();
+
+      if (!data.name) {
+        alert('Please enter your Name before submitting.');
+        if (nameInput) nameInput.focus();
+        return;
+      }
+
+      if (!data.phone || data.phone.replace(/\D/g, '').length < 10) {
+        alert('Please enter a valid 10-digit Phone Number so we can reach you.');
+        if (phoneInput) phoneInput.focus();
+        return;
+      }
+
+      const origText = btnSubmitApi.innerHTML;
+      btnSubmitApi.disabled = true;
+      btnSubmitApi.innerHTML = '<span>⏳ Submitting...</span>';
+      if (apiResultBanner) {
+        apiResultBanner.style.display = 'none';
+        apiResultBanner.className = 'api-result-banner';
+      }
+
+      try {
+        const res = await apiFetch('/leads', {
+          method: 'POST',
+          body: JSON.stringify({
+            full_name: data.name,
+            phone: data.phone,
+            plot_location: data.area,
+            plot_dimensions: data.plot,
+            service_title: data.service,
+            message: data.notes
+          })
+        });
+
+        if (apiResultBanner) {
+          apiResultBanner.className = 'api-result-banner success';
+          apiResultBanner.innerHTML = `✅ ${escapeHtml(res.message || 'Enquiry saved!')} <strong>(Reference #${escapeHtml(res.lead_id)})</strong>`;
+          apiResultBanner.style.display = 'block';
+        }
+        showToast(`✅ Enquiry #${res.lead_id} submitted!`);
+        if (form) form.reset();
+      } catch (err) {
+        if (apiResultBanner) {
+          apiResultBanner.className = 'api-result-banner error';
+          apiResultBanner.textContent = '⚠️ Live server unreachable right now. Please click "Send via Email" or call 94480 54185 directly.';
+          apiResultBanner.style.display = 'block';
+        }
+        showToast('Live API unavailable — use Email or Call button.');
+      } finally {
+        btnSubmitApi.disabled = false;
+        btnSubmitApi.innerHTML = origText;
+      }
+    });
   }
 
   // Action 1: Send via Email Client (mailto)
@@ -336,4 +434,181 @@ function fallbackCopy(text) {
   document.execCommand('copy');
   document.body.removeChild(tempInput);
   showToast('✅ Enquiry details copied to clipboard!');
+}
+
+/**
+ * 5. DYNAMIC BACKEND HYDRATION (Jurisdictions, Blogs, Health)
+ */
+async function initDynamicBackend() {
+  const statusPill = document.getElementById('backend-status-pill');
+  const localitySelect = document.getElementById('calc-locality');
+  const blogsSection = document.getElementById('dynamic-blogs-section');
+  const blogsGrid = document.getElementById('dynamic-blogs-grid');
+
+  try {
+    await apiFetch('/health');
+    if (statusPill) {
+      statusPill.textContent = '● Live API Connected';
+      statusPill.classList.add('online');
+    }
+  } catch {
+    if (statusPill) {
+      statusPill.textContent = 'Standalone Mode';
+    }
+    return;
+  }
+
+  // Load live Bengaluru localities
+  if (localitySelect) {
+    try {
+      const data = await apiFetch('/jurisdictions');
+      if (Array.isArray(data.localities) && data.localities.length > 0) {
+        localitySelect.innerHTML = data.localities.map(loc =>
+          `<option value="${escapeHtml(loc.id)}">${escapeHtml(loc.name)} (${escapeHtml(loc.primary_authority)})</option>`
+        ).join('');
+      }
+    } catch {
+      // Keep fallback options
+    }
+  }
+
+  // Load published zoning updates / blogs
+  if (blogsSection && blogsGrid) {
+    try {
+      const data = await apiFetch('/blogs');
+      if (Array.isArray(data.blogs) && data.blogs.length > 0) {
+        blogsGrid.innerHTML = data.blogs.slice(0, 3).map(b => `
+          <article class="blog-mini-card">
+            <h4>${escapeHtml(b.title)}</h4>
+            <p>${escapeHtml(b.summary || (b.content || '').slice(0, 140))}</p>
+          </article>
+        `).join('');
+        blogsSection.style.display = 'block';
+      }
+    } catch {
+      // Leave hidden if unavailable
+    }
+  }
+}
+
+/**
+ * 6. LIVE SANCTION BYLAW & SCRUTINY FEE ESTIMATOR
+ */
+function initSanctionEstimator() {
+  const btnRun = document.getElementById('btn-run-estimator');
+  const resultsBox = document.getElementById('calc-results');
+  if (!btnRun || !resultsBox) return;
+
+  btnRun.addEventListener('click', async () => {
+    const localityEl = document.getElementById('calc-locality');
+    const locality_id = localityEl ? localityEl.value : 'whitefield';
+    const localityLabel = localityEl ? localityEl.options[localityEl.selectedIndex].text : locality_id;
+    const plot_width = parseFloat(document.getElementById('calc-width')?.value || '30');
+    const plot_length = parseFloat(document.getElementById('calc-length')?.value || '40');
+    const road_width = parseFloat(document.getElementById('calc-road')?.value || '30');
+    const floors = parseInt(document.getElementById('calc-floors')?.value || '3', 10);
+    const building_type = document.getElementById('calc-building-type')?.value || 'Residential';
+    const has_b_khata = Boolean(document.getElementById('calc-b-khata')?.checked);
+
+    const origHtml = btnRun.innerHTML;
+    btnRun.disabled = true;
+    btnRun.innerHTML = '<span>⏳ Calculating...</span>';
+
+    let bylawData = null;
+    let feeData = null;
+    let isLive = true;
+
+    try {
+      [bylawData, feeData] = await Promise.all([
+        apiFetch('/jurisdictions/check', {
+          method: 'POST',
+          body: JSON.stringify({ locality_id, plot_width, plot_length, road_width, building_type })
+        }),
+        apiFetch('/calculator/estimate', {
+          method: 'POST',
+          body: JSON.stringify({ locality_id, plot_width, plot_length, floors, has_b_khata })
+        })
+      ]);
+    } catch {
+      isLive = false;
+      const plotArea = plot_width * plot_length;
+      const builtup = plotArea * 0.75 * floors;
+      const scrutiny = Math.round(builtup * 3.5 + 2500);
+      const cess = Math.round(builtup * 1.8);
+      const betterment = has_b_khata ? Math.round(plotArea * 250) : 0;
+      const cad = Math.round(Math.max(18000, builtup * 8.5));
+      const liaison = Math.round(Math.max(25000, builtup * 10));
+      bylawData = {
+        authority: localityLabel,
+        nambike_nakshe_eligible: plotArea <= 4000 && building_type === 'Residential',
+        far_allowed: road_width >= 40 ? '2.25' : '1.75',
+        summary: 'Estimated using standard Bengaluru municipal norms (offline fallback).'
+      };
+      feeData = {
+        plot_area_sqft: plotArea,
+        builtup_area_sqft: builtup,
+        breakdown: {
+          municipal_scrutiny_fee: scrutiny,
+          statutory_cess_rwh: cess,
+          betterment_levy: betterment,
+          autodcr_drafting_fee: cad,
+          architect_liaisoning_fee: liaison
+        },
+        total_estimated: scrutiny + cess + betterment + cad + liaison,
+        turnaround_estimate: '14-21 Business Days (Sakala SLA)'
+      };
+    } finally {
+      btnRun.disabled = false;
+      btnRun.innerHTML = origHtml;
+    }
+
+    const b = feeData.breakdown || {};
+    const authority = bylawData.primary_authority || bylawData.authority || localityLabel;
+    const nambike = bylawData.nambike_nakshe_eligible ?? bylawData.nambike_nakshe_active;
+
+    resultsBox.innerHTML = `
+      <div class="estimator-results-grid">
+        <div class="estimator-panel">
+          <h4>🏛️ Bylaw &amp; Authority Assessment ${isLive ? '' : '(Offline Estimate)'}</h4>
+          <div class="estimator-kv"><span>Authority</span><strong>${escapeHtml(authority)}</strong></div>
+          <div class="estimator-kv"><span>Plot Area</span><strong>${escapeHtml(feeData.plot_area_sqft)} sq.ft</strong></div>
+          <div class="estimator-kv"><span>Est. Built-up (${floors} Floors)</span><strong>${escapeHtml(Math.round(feeData.builtup_area_sqft))} sq.ft</strong></div>
+          <div class="estimator-kv"><span>Nambike Nakshe</span><strong>${nambike ? '✅ Eligible' : 'Standard BPAS'}</strong></div>
+          ${bylawData.far_allowed ? `<div class="estimator-kv"><span>Permissible FAR</span><strong>${escapeHtml(bylawData.far_allowed)}</strong></div>` : ''}
+          ${bylawData.turnaround_estimate || feeData.turnaround_estimate ? `<div class="estimator-kv"><span>Turnaround</span><strong>${escapeHtml(feeData.turnaround_estimate)}</strong></div>` : ''}
+        </div>
+        <div class="estimator-panel">
+          <h4>💰 Estimated Sanction &amp; Drafting Fees</h4>
+          <div class="estimator-kv"><span>Municipal Scrutiny Fee</span><strong>${formatINR(b.municipal_scrutiny_fee)}</strong></div>
+          <div class="estimator-kv"><span>Statutory Cess &amp; RWH</span><strong>${formatINR(b.statutory_cess_rwh)}</strong></div>
+          <div class="estimator-kv"><span>Betterment Levy</span><strong>${formatINR(b.betterment_levy)}</strong></div>
+          <div class="estimator-kv"><span>AutoDCR / PreDCR CAD</span><strong>${formatINR(b.autodcr_drafting_fee)}</strong></div>
+          <div class="estimator-kv"><span>Architect Liaisoning</span><strong>${formatINR(b.architect_liaisoning_fee)}</strong></div>
+          <div class="estimator-kv estimator-total"><span>Total Estimated</span><span>${formatINR(feeData.total_estimated)}</span></div>
+        </div>
+      </div>
+      <div style="margin-top: 1rem; display: flex; justify-content: flex-end;">
+        <button type="button" id="btn-prefill-from-calc" class="btn-tile-enquire">
+          <span>Enquire With This Estimate →</span>
+        </button>
+      </div>
+    `;
+    resultsBox.style.display = 'block';
+
+    const prefillBtn = document.getElementById('btn-prefill-from-calc');
+    if (prefillBtn) {
+      prefillBtn.addEventListener('click', () => {
+        if (window.switchTab) window.switchTab('enquiry');
+        const areaEl = document.getElementById('enquiry-area');
+        const plotEl = document.getElementById('enquiry-plot');
+        const notesEl = document.getElementById('enquiry-notes');
+        if (areaEl) areaEl.value = localityLabel;
+        if (plotEl) plotEl.value = `${plot_width}x${plot_length} ft (${floors} floors, ${road_width} ft road)`;
+        if (notesEl) {
+          notesEl.value = `Estimator Summary: ${building_type}, Authority: ${authority}, Total Est: ${formatINR(feeData.total_estimated)}${has_b_khata ? ' (incl. B-Khata betterment)' : ''}.`;
+        }
+        showToast('Estimate details copied to Enquiry Form!');
+      });
+    }
+  });
 }

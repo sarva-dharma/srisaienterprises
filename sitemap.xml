@@ -11,22 +11,22 @@
   <!-- Primary Storefront & Application Landing Page (Bilingual EN & KN)   -->
   <!-- ==================================================================== -->
   <url>
-    <loc>https://sarva-dharma.github.io/srisaienterprises/</loc>
-    <lastmod>2026-11-06</lastmod>
+    <loc>https://srisaienterprises.net/</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
 
     <!-- Bilingual Hreflang Alternate Links -->
-    <xhtml:link rel="alternate" hreflang="en" href="https://sarva-dharma.github.io/srisaienterprises/" />
-    <xhtml:link rel="alternate" hreflang="kn" href="https://sarva-dharma.github.io/srisaienterprises/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://sarva-dharma.github.io/srisaienterprises/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://srisaienterprises.net/" />
+    <xhtml:link rel="alternate" hreflang="kn" href="https://srisaienterprises.net/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://srisaienterprises.net/" />
   </url>
 
   <!-- ==================================================================== -->
   <!-- Auxiliary: Official Standee & QR Portal Access Document              -->
   <!-- ==================================================================== -->
   <url>
-    <loc>https://sarva-dharma.github.io/srisaienterprises/sri_sai_enterprises_qr_standee.html</loc>
+    <loc>https://srisaienterprises.net/sri_sai_enterprises_qr_standee.html</loc>
     <lastmod>2026-10-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
