@@ -1,6 +1,6 @@
 /**
  * Sri Sai Enterprises (ಶ್ರೀ ಸಾಯಿ ಎಂಟರ್ ಪ್ರೈಸಸ್) - Version 3.01
- * Clean, lightweight, interactable JavaScript logic
+ * Dynamic SPA + Client Portal + Bylaw/Fee Estimator
  */
 
 document.addEventListener('DOMContentLoaded', () => {
