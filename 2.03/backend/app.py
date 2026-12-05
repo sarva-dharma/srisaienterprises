@@ -55,7 +55,7 @@ def create_app(config_class=Config):
             'official_email': 'smthyagaraj@gmail.com',
             'office_address': '#3309, 1st Main Road, Gayathrinagara, Bengaluru - 560021',
             'office_landmark': 'Opp. More Retail Store',
-            'google_maps_url': 'https://maps.google.com/?q=Gayathrinagara+Bengaluru',
+            'google_maps_url': 'https://maps.app.goo.gl/zu8VfoB4qQeBMteUA',
             'working_hours': 'Mon - Sat: 9:30 AM - 7:30 PM'
         }
         for k, v in defaults.items():
