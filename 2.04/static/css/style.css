@@ -2013,3 +2013,91 @@ button {
 .ai-chat-form .form-input {
   flex: 1 1 260px;
 }
+
+/* ==========================================================================
+   CLIENT PORTAL (Register, Login, Project Setup + Sketch Upload)
+   ========================================================================== */
+.portal-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 1.75rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.portal-auth-tabs {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 0.85rem;
+}
+
+.portal-auth-tab {
+  background: #f1f5f9;
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.6rem 1.1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.portal-auth-tab.active {
+  background: var(--primary-blue);
+  color: #ffffff;
+  border-color: var(--primary-blue);
+}
+
+.portal-user-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+}
+
+.portal-projects-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.portal-project-item {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 1.15rem;
+  background: #f8fafc;
+}
+
+.portal-project-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.portal-stage-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--primary-blue-light);
+  color: var(--primary-blue);
+}
+
+.portal-doc-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  margin-right: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--primary-blue);
+  text-decoration: underline;
+}

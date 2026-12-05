@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initEnquiryForm();
   initDynamicBackend();
   initSanctionEstimator();
-  initAiAssistant();
+  initClientPortal();
 });
 
 const API_BASE = '/api';
@@ -615,134 +615,194 @@ function initSanctionEstimator() {
 }
 
 /**
- * 7. USER-ENABLED OLLAMA AI ASSISTANT & PLOT AUTO-FILL
+ * 7. CLIENT PORTAL (Register, Login, Project Setup + Sketch Upload)
  */
-function initAiAssistant() {
-  const statusPill = document.getElementById('ai-status-pill');
-  const chatForm = document.getElementById('ai-chat-form');
-  const chatInput = document.getElementById('ai-chat-input');
-  const chatMessages = document.getElementById('ai-chat-messages');
-  const btnSend = document.getElementById('btn-ai-send');
-  const chips = document.querySelectorAll('.ai-chip');
-  const autofillInput = document.getElementById('ai-plot-text');
-  const btnAutofill = document.getElementById('btn-ai-autofill');
+function initClientPortal() {
+  const authView = document.getElementById('portal-auth-view');
+  const dashView = document.getElementById('portal-dashboard-view');
+  if (!authView || !dashView) return;
 
-  const history = [];
+  const tabReg = document.getElementById('tab-auth-register');
+  const tabLogin = document.getElementById('tab-auth-login');
+  const regForm = document.getElementById('portal-register-form');
+  const loginForm = document.getElementById('portal-login-form');
+  const authMsg = document.getElementById('portal-auth-msg');
+  const userNameEl = document.getElementById('portal-user-name');
+  const userEmailEl = document.getElementById('portal-user-email');
+  const btnLogout = document.getElementById('btn-portal-logout');
+  const projectForm = document.getElementById('client-project-form');
+  const projectMsg = document.getElementById('portal-project-msg');
+  const projectsList = document.getElementById('client-projects-list');
+  const btnRefresh = document.getElementById('btn-refresh-projects');
 
-  if (statusPill) {
-    apiFetch('/assistant/status')
-      .then(res => {
-        if (res.online) {
-          statusPill.textContent = `● AI Online (${res.model})`;
-          statusPill.classList.add('online');
-        } else {
-          statusPill.textContent = 'AI Standby';
-        }
-      })
-      .catch(() => {
-        statusPill.textContent = 'Standalone Mode';
-      });
+  function showBanner(el, ok, text) {
+    if (!el) return;
+    el.className = `api-result-banner ${ok ? 'success' : 'error'}`;
+    el.textContent = text;
+    el.style.display = 'block';
   }
 
-  function appendMsg(role, text) {
-    if (!chatMessages) return;
-    const div = document.createElement('div');
-    div.className = `ai-msg ${role}`;
-    div.innerHTML = role === 'assistant'
-      ? `<strong>Sri Sai AI:</strong> ${escapeHtml(text)}`
-      : escapeHtml(text);
-    chatMessages.appendChild(div);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-  }
-
-  async function sendQuestion(question) {
-    const q = question.trim();
-    if (!q || !btnSend) return;
-
-    appendMsg('user', q);
-    if (chatInput) chatInput.value = '';
-    const orig = btnSend.innerHTML;
-    btnSend.disabled = true;
-    btnSend.innerHTML = '<span>Thinking...</span>';
-
-    try {
-      const res = await apiFetch('/assistant', {
-        method: 'POST',
-        body: JSON.stringify({ message: q, history, mode: 'qa' })
-      });
-      const reply = res.reply || 'Please call 94480 54185 for assistance.';
-      appendMsg('assistant', reply);
-      history.push({ role: 'user', content: q }, { role: 'assistant', content: reply });
-    } catch (err) {
-      appendMsg('assistant', 'AI service is currently unavailable. Please call 94480 54185 or use the Enquiry form.');
-    } finally {
-      btnSend.disabled = false;
-      btnSend.innerHTML = orig;
+  function setLoggedIn(user) {
+    if (user) {
+      authView.style.display = 'none';
+      dashView.style.display = 'block';
+      if (userNameEl) userNameEl.textContent = `Welcome, ${user.name}`;
+      if (userEmailEl) userEmailEl.textContent = `(${user.email})`;
+      loadMyProjects();
+    } else {
+      authView.style.display = 'block';
+      dashView.style.display = 'none';
     }
   }
 
-  if (chatForm && chatInput) {
-    chatForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      sendQuestion(chatInput.value);
-    });
-  }
-
-  chips.forEach(chip => {
-    chip.addEventListener('click', () => {
-      const q = chip.getAttribute('data-q') || chip.textContent;
-      sendQuestion(q);
-    });
-  });
-
-  if (btnAutofill && autofillInput) {
-    btnAutofill.addEventListener('click', async () => {
-      const text = autofillInput.value.trim();
-      if (!text) {
-        showToast('Describe your plot first (e.g. 30x40 in Whitefield, G+2).');
-        autofillInput.focus();
+  async function loadMyProjects() {
+    if (!projectsList) return;
+    projectsList.innerHTML = '<p style="color: var(--text-muted); margin: 0;">Loading your projects...</p>';
+    try {
+      const res = await apiFetch('/client/projects');
+      const items = res.projects || [];
+      if (items.length === 0) {
+        projectsList.innerHTML = '<p style="color: var(--text-muted); margin: 0;">No projects submitted yet. Use the form above to start your first project!</p>';
         return;
       }
-
-      const orig = btnAutofill.innerHTML;
-      btnAutofill.disabled = true;
-      btnAutofill.innerHTML = '<span>⏳ Parsing...</span>';
-
-      try {
-        const res = await apiFetch('/assistant', {
-          method: 'POST',
-          body: JSON.stringify({ message: text, mode: 'extract' })
-        });
-        const p = res.extracted || {};
-        if (p.locality_id && document.getElementById('calc-locality')) {
-          document.getElementById('calc-locality').value = p.locality_id;
-        }
-        if (p.plot_width && document.getElementById('calc-width')) {
-          document.getElementById('calc-width').value = p.plot_width;
-        }
-        if (p.plot_length && document.getElementById('calc-length')) {
-          document.getElementById('calc-length').value = p.plot_length;
-        }
-        if (p.road_width && document.getElementById('calc-road')) {
-          document.getElementById('calc-road').value = p.road_width;
-        }
-        if (p.floors && document.getElementById('calc-floors')) {
-          document.getElementById('calc-floors').value = String(Math.min(5, Math.max(1, parseInt(p.floors, 10) || 3)));
-        }
-        if (p.building_type && document.getElementById('calc-building-type')) {
-          document.getElementById('calc-building-type').value = p.building_type;
-        }
-        if (typeof p.has_b_khata === 'boolean' && document.getElementById('calc-b-khata')) {
-          document.getElementById('calc-b-khata').checked = p.has_b_khata;
-        }
-        showToast('✨ Plot details filled! Running estimator...');
-        document.getElementById('btn-run-estimator')?.click();
-      } catch {
-        showToast('Could not auto-fill from text — please adjust the fields manually.');
-      } finally {
-        btnAutofill.disabled = false;
-        btnAutofill.innerHTML = orig;
-      }
-    });
+      projectsList.innerHTML = items.map(p => {
+        const docs = (p.documents || []).map(d =>
+          `<a class="portal-doc-link" href="/api/client/documents/${d.id}/download" target="_blank">📎 ${escapeHtml(d.title)} (${escapeHtml(d.file_size_display || '')})</a>`
+        ).join('');
+        return `
+          <div class="portal-project-item">
+            <div class="portal-project-top">
+              <div>
+                <strong>${escapeHtml(p.title)}</strong>
+                <div style="font-size: 0.82rem; color: var(--text-muted);">Ref: <code>${escapeHtml(p.reference_no)}</code> &bull; ${escapeHtml(p.plot_location)} &bull; ${escapeHtml(p.authority)}</div>
+              </div>
+              <span class="portal-stage-badge">${escapeHtml(p.current_stage)}</span>
+            </div>
+            <div style="font-size: 0.875rem; color: var(--text-dark);">${escapeHtml(p.remarks || '')}</div>
+            ${docs ? `<div>${docs}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    } catch {
+      projectsList.innerHTML = '<p style="color: var(--primary-red); margin: 0;">Could not load projects right now.</p>';
+    }
   }
+
+  // Toggle Register / Login tabs
+  tabReg?.addEventListener('click', () => {
+    tabReg.classList.add('active');
+    tabLogin?.classList.remove('active');
+    if (regForm) regForm.style.display = 'block';
+    if (loginForm) loginForm.style.display = 'none';
+    if (authMsg) authMsg.style.display = 'none';
+  });
+
+  tabLogin?.addEventListener('click', () => {
+    tabLogin.classList.add('active');
+    tabReg?.classList.remove('active');
+    if (loginForm) loginForm.style.display = 'block';
+    if (regForm) regForm.style.display = 'none';
+    if (authMsg) authMsg.style.display = 'none';
+  });
+
+  // Check existing session on load
+  apiFetch('/auth/me')
+    .then(res => setLoggedIn(res.authenticated ? res.user : null))
+    .catch(() => setLoggedIn(null));
+
+  // Register
+  regForm?.addEventListener('submit', async () => {
+    const name = document.getElementById('reg-name')?.value.trim();
+    const phone = document.getElementById('reg-phone')?.value.trim();
+    const email = document.getElementById('reg-email')?.value.trim();
+    const password = document.getElementById('reg-password')?.value || '';
+    const btn = document.getElementById('btn-register-submit');
+    if (!name || !email || !password) {
+      showBanner(authMsg, false, 'Please fill in Name, Email, and Password.');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiFetch('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name, phone, email, password })
+      });
+      showToast('✅ Account created!');
+      setLoggedIn(res.user);
+    } catch (err) {
+      showBanner(authMsg, false, err.message || 'Registration failed.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // Login
+  loginForm?.addEventListener('submit', async () => {
+    const email = document.getElementById('login-email')?.value.trim();
+    const password = document.getElementById('login-password')?.value || '';
+    const btn = document.getElementById('btn-login-submit');
+    if (!email || !password) {
+      showBanner(authMsg, false, 'Please enter your Email and Password.');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiFetch('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      showToast('✅ Logged in!');
+      setLoggedIn(res.user);
+    } catch (err) {
+      showBanner(authMsg, false, err.message || 'Invalid email or password.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // Logout
+  btnLogout?.addEventListener('click', async () => {
+    await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
+    setLoggedIn(null);
+    showToast('Logged out.');
+  });
+
+  // Refresh projects
+  btnRefresh?.addEventListener('click', loadMyProjects);
+
+  // Submit new project + sketch (multipart/form-data)
+  projectForm?.addEventListener('submit', async () => {
+    const btn = document.getElementById('btn-submit-project');
+    const fd = new FormData();
+    fd.append('project_type', document.getElementById('proj-type')?.value || 'Fresh New Building Sanction');
+    fd.append('plot_location', document.getElementById('proj-location')?.value.trim() || '');
+    fd.append('authority', document.getElementById('proj-authority')?.value || 'BBMP / GBA');
+    fd.append('khata_type', document.getElementById('proj-khata')?.value || 'A-Khata');
+    fd.append('plot_width', document.getElementById('proj-width')?.value || '30');
+    fd.append('plot_length', document.getElementById('proj-length')?.value || '40');
+    fd.append('road_width', document.getElementById('proj-road')?.value || '30');
+    fd.append('floors', document.getElementById('proj-floors')?.value || '3');
+    fd.append('survey_no', document.getElementById('proj-survey')?.value.trim() || '');
+    fd.append('description', document.getElementById('proj-description')?.value.trim() || '');
+
+    const sketchInput = document.getElementById('proj-sketch');
+    if (sketchInput && sketchInput.files && sketchInput.files[0]) {
+      fd.append('sketch', sketchInput.files[0]);
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+      const resp = await fetch(`${API_BASE}/client/projects`, { method: 'POST', body: fd });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      showBanner(projectMsg, true, `✅ ${data.message}`);
+      showToast('✅ Project submitted!');
+      projectForm.reset();
+      loadMyProjects();
+    } catch (err) {
+      showBanner(projectMsg, false, err.message || 'Could not submit project.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 }
