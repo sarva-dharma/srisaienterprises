@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initEnquiryForm();
   initDynamicBackend();
   initSanctionEstimator();
+  initAiAssistant();
 });
 
 const API_BASE = '/api';
@@ -611,4 +612,137 @@ function initSanctionEstimator() {
       });
     }
   });
+}
+
+/**
+ * 7. USER-ENABLED OLLAMA AI ASSISTANT & PLOT AUTO-FILL
+ */
+function initAiAssistant() {
+  const statusPill = document.getElementById('ai-status-pill');
+  const chatForm = document.getElementById('ai-chat-form');
+  const chatInput = document.getElementById('ai-chat-input');
+  const chatMessages = document.getElementById('ai-chat-messages');
+  const btnSend = document.getElementById('btn-ai-send');
+  const chips = document.querySelectorAll('.ai-chip');
+  const autofillInput = document.getElementById('ai-plot-text');
+  const btnAutofill = document.getElementById('btn-ai-autofill');
+
+  const history = [];
+
+  if (statusPill) {
+    apiFetch('/assistant/status')
+      .then(res => {
+        if (res.online) {
+          statusPill.textContent = `● AI Online (${res.model})`;
+          statusPill.classList.add('online');
+        } else {
+          statusPill.textContent = 'AI Standby';
+        }
+      })
+      .catch(() => {
+        statusPill.textContent = 'Standalone Mode';
+      });
+  }
+
+  function appendMsg(role, text) {
+    if (!chatMessages) return;
+    const div = document.createElement('div');
+    div.className = `ai-msg ${role}`;
+    div.innerHTML = role === 'assistant'
+      ? `<strong>Sri Sai AI:</strong> ${escapeHtml(text)}`
+      : escapeHtml(text);
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  async function sendQuestion(question) {
+    const q = question.trim();
+    if (!q || !btnSend) return;
+
+    appendMsg('user', q);
+    if (chatInput) chatInput.value = '';
+    const orig = btnSend.innerHTML;
+    btnSend.disabled = true;
+    btnSend.innerHTML = '<span>Thinking...</span>';
+
+    try {
+      const res = await apiFetch('/assistant', {
+        method: 'POST',
+        body: JSON.stringify({ message: q, history, mode: 'qa' })
+      });
+      const reply = res.reply || 'Please call 94480 54185 for assistance.';
+      appendMsg('assistant', reply);
+      history.push({ role: 'user', content: q }, { role: 'assistant', content: reply });
+    } catch (err) {
+      appendMsg('assistant', 'AI service is currently unavailable. Please call 94480 54185 or use the Enquiry form.');
+    } finally {
+      btnSend.disabled = false;
+      btnSend.innerHTML = orig;
+    }
+  }
+
+  if (chatForm && chatInput) {
+    chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendQuestion(chatInput.value);
+    });
+  }
+
+  chips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      const q = chip.getAttribute('data-q') || chip.textContent;
+      sendQuestion(q);
+    });
+  });
+
+  if (btnAutofill && autofillInput) {
+    btnAutofill.addEventListener('click', async () => {
+      const text = autofillInput.value.trim();
+      if (!text) {
+        showToast('Describe your plot first (e.g. 30x40 in Whitefield, G+2).');
+        autofillInput.focus();
+        return;
+      }
+
+      const orig = btnAutofill.innerHTML;
+      btnAutofill.disabled = true;
+      btnAutofill.innerHTML = '<span>⏳ Parsing...</span>';
+
+      try {
+        const res = await apiFetch('/assistant', {
+          method: 'POST',
+          body: JSON.stringify({ message: text, mode: 'extract' })
+        });
+        const p = res.extracted || {};
+        if (p.locality_id && document.getElementById('calc-locality')) {
+          document.getElementById('calc-locality').value = p.locality_id;
+        }
+        if (p.plot_width && document.getElementById('calc-width')) {
+          document.getElementById('calc-width').value = p.plot_width;
+        }
+        if (p.plot_length && document.getElementById('calc-length')) {
+          document.getElementById('calc-length').value = p.plot_length;
+        }
+        if (p.road_width && document.getElementById('calc-road')) {
+          document.getElementById('calc-road').value = p.road_width;
+        }
+        if (p.floors && document.getElementById('calc-floors')) {
+          document.getElementById('calc-floors').value = String(Math.min(5, Math.max(1, parseInt(p.floors, 10) || 3)));
+        }
+        if (p.building_type && document.getElementById('calc-building-type')) {
+          document.getElementById('calc-building-type').value = p.building_type;
+        }
+        if (typeof p.has_b_khata === 'boolean' && document.getElementById('calc-b-khata')) {
+          document.getElementById('calc-b-khata').checked = p.has_b_khata;
+        }
+        showToast('✨ Plot details filled! Running estimator...');
+        document.getElementById('btn-run-estimator')?.click();
+      } catch {
+        showToast('Could not auto-fill from text — please adjust the fields manually.');
+      } finally {
+        btnAutofill.disabled = false;
+        btnAutofill.innerHTML = orig;
+      }
+    });
+  }
 }

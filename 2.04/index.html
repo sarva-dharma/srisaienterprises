@@ -733,6 +733,13 @@
             <span id="backend-status-pill" class="backend-status-pill" title="Live backend connection status">Checking live API...</span>
           </div>
 
+          <div class="ai-autofill-bar">
+            <input type="text" id="ai-plot-text" class="form-input" placeholder="✨ Try: 30x40 B-Khata site in Whitefield, 30ft road, G+2 residential...">
+            <button type="button" id="btn-ai-autofill" class="btn-ai-autofill">
+              <span>✨ Auto-Fill with AI</span>
+            </button>
+          </div>
+
           <form id="estimator-form" class="estimator-grid" onsubmit="return false;">
             <div class="form-group" style="margin-bottom: 0;">
               <label for="calc-locality" class="form-label">Bengaluru Locality / Zone</label>
@@ -787,6 +794,38 @@
           </div>
 
           <div id="calc-results" class="estimator-results" style="display: none;"></div>
+        </div>
+
+        <!-- User-Enabled Bilingual AI Assistant (Powered by Ollama qwen2.5:1.5b) -->
+        <div class="ai-assistant-card" id="ai-assistant">
+          <div class="estimator-header">
+            <div>
+              <span class="estimator-badge">🤖 ON-SERVER AI ASSISTANT (ENGLISH / ಕನ್ನಡ)</span>
+              <h3>Ask About Building Sanctions, e-Khata, Bylaws &amp; Documents</h3>
+              <p>Instant answers powered by Sri Sai Enterprises' private on-server AI.</p>
+            </div>
+            <span id="ai-status-pill" class="backend-status-pill">Checking AI...</span>
+          </div>
+
+          <div class="ai-chips" role="group" aria-label="Quick Questions">
+            <button type="button" class="ai-chip" data-q="What documents are required for Nambike Nakshe plan approval?">📄 Nambike Nakshe documents?</button>
+            <button type="button" class="ai-chip" data-q="How do I convert B-Khata to A-Khata in Bengaluru?">🏛️ B-Khata to A-Khata?</button>
+            <button type="button" class="ai-chip" data-q="What is your office address, phone number, and working hours?">📍 Office address &amp; hours?</button>
+            <button type="button" class="ai-chip" data-q="How do bank loan cost estimations work?">🏦 Bank loan estimation?</button>
+          </div>
+
+          <div id="ai-chat-messages" class="ai-chat-messages" aria-live="polite">
+            <div class="ai-msg assistant">
+              <strong>Sri Sai AI:</strong> Namaskara! Ask me anything about BBMP/BDA/GBA building plan sanctions, Nambike Nakshe, e-Khata, or bank loan estimations in English or ಕನ್ನಡ.
+            </div>
+          </div>
+
+          <form id="ai-chat-form" class="ai-chat-form" onsubmit="return false;">
+            <input type="text" id="ai-chat-input" class="form-input" maxlength="600" placeholder="Ask a question (e.g. What documents do I need for a 30x40 house sanction?)">
+            <button type="submit" id="btn-ai-send" class="btn-submit-api">
+              <span>Ask AI →</span>
+            </button>
+          </form>
         </div>
 
         <!-- Dynamic Zoning Knowledge Hub (Populated from /api/blogs when available) -->

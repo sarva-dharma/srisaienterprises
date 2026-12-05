@@ -1897,3 +1897,119 @@ button {
   color: var(--text-muted);
   margin: 0;
 }
+
+/* AI Assistant & Natural-Language Auto-Fill */
+.ai-autofill-bar {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  background: var(--primary-blue-light);
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+}
+
+.ai-autofill-bar .form-input {
+  flex: 1 1 260px;
+  background: #ffffff;
+}
+
+.btn-ai-autofill {
+  background: var(--text-dark);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 0.7rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-ai-autofill:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+.btn-ai-autofill:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ai-assistant-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 1.75rem;
+  margin-top: 1.5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.ai-chip {
+  background: #f1f5f9;
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ai-chip:hover {
+  background: var(--primary-blue-light);
+  border-color: #7dd3fc;
+}
+
+.ai-chat-messages {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  margin-bottom: 0.85rem;
+}
+
+.ai-msg {
+  padding: 0.7rem 0.95rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  max-width: 90%;
+  white-space: pre-wrap;
+}
+
+.ai-msg.assistant {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  align-self: flex-start;
+  color: var(--text-dark);
+}
+
+.ai-msg.user {
+  background: var(--primary-blue);
+  color: #ffffff;
+  align-self: flex-end;
+}
+
+.ai-chat-form {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.ai-chat-form .form-input {
+  flex: 1 1 260px;
+}
