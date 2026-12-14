@@ -1,16 +1,22 @@
 from datetime import datetime
 import json
-from flask import Blueprint, request, jsonify, session
+import os
+import uuid
+from flask import Blueprint, request, jsonify, session, current_app
+from werkzeug.utils import secure_filename
 from backend.database import db
 from backend.models import User, Lead, Project, ProjectTimeline, ProjectDocument, Service, BlogPost
 
 admin_bp = Blueprint('admin_bp', __name__)
 
+STAFF_ROLES = ['admin', 'architect', 'engineer', 'management']
+
+
 def require_admin_or_architect():
-    """Verify session has admin or architect authorization."""
+    """Verify session has staff authorization (admin, architect, engineer, management)."""
     role = session.get('user_role')
-    if role not in ['admin', 'architect']:
-        return jsonify({'error': 'Unauthorized: Admin or Architect privileges required'}), 403
+    if role not in STAFF_ROLES:
+        return jsonify({'error': 'Unauthorized: Staff privileges required'}), 403
     return None
 
 
@@ -184,13 +190,20 @@ def update_project_stage(project_id):
     data = request.get_json() or {}
     new_stage = data.get('stage')
     remarks = data.get('remarks', '')
+    assigned_architect = (data.get('assigned_architect') or '').strip()
 
-    valid_stages = ['Drafting', 'PreDCR Scrutiny', 'AutoDCR Submission', 'Site Inspection', 'NOC Clearance', 'Approved']
+    valid_stages = [
+        'Client Intake Submitted', 'Sketch & Document Review',
+        'Drafting', 'PreDCR Scrutiny', 'AutoDCR Submission',
+        'Site Inspection', 'NOC Clearance', 'Approved'
+    ]
     if new_stage not in valid_stages:
         return jsonify({'error': f'Invalid stage. Must be one of: {", ".join(valid_stages)}'}), 400
 
     stage_percentages = {
-        'Drafting': 20,
+        'Client Intake Submitted': 10,
+        'Sketch & Document Review': 15,
+        'Drafting': 25,
         'PreDCR Scrutiny': 40,
         'AutoDCR Submission': 60,
         'Site Inspection': 75,
@@ -200,6 +213,8 @@ def update_project_stage(project_id):
 
     project.current_stage = new_stage
     project.completion_percent = stage_percentages.get(new_stage, 50)
+    if assigned_architect:
+        project.assigned_architect = assigned_architect
     if remarks:
         project.remarks = remarks
     project.updated_at = datetime.utcnow()
@@ -249,25 +264,47 @@ def add_project_document(project_id):
     if auth_err: return auth_err
 
     project = Project.query.get_or_404(project_id)
-    data = request.get_json() or {}
 
-    title = data.get('title', '').strip()
-    doc_type = data.get('doc_type', 'OTHER')
-    filename = data.get('filename', f"{doc_type}_{project.reference_no}.pdf")
-    file_size = data.get('file_size_display', '1.8 MB')
+    if request.files and request.files.get('file'):
+        up = request.files['file']
+        safe_name = secure_filename(up.filename or 'document.pdf')
+        doc_type = (request.form.get('doc_type') or 'CAD_DWG').strip()
+        title = (request.form.get('title') or safe_name).strip()
+        stored_name = f"{project.reference_no}_{uuid.uuid4().hex[:6]}_{safe_name}"
+        upload_dir = current_app.config['UPLOAD_FOLDER']
+        os.makedirs(upload_dir, exist_ok=True)
+        save_path = os.path.join(upload_dir, stored_name)
+        up.save(save_path)
+        size_kb = max(1, os.path.getsize(save_path) // 1024)
+        doc = ProjectDocument(
+            project_id=project.id,
+            title=title,
+            doc_type=doc_type,
+            filename=stored_name,
+            file_path=save_path,
+            file_size_display=f"{size_kb} KB",
+            is_downloadable=True
+        )
+    else:
+        data = request.get_json() or {}
+        title = data.get('title', '').strip()
+        doc_type = data.get('doc_type', 'OTHER')
+        filename = data.get('filename', f"{doc_type}_{project.reference_no}.pdf")
+        file_size = data.get('file_size_display', '1.8 MB')
 
-    if not title:
-        return jsonify({'error': 'Document title is required'}), 400
+        if not title:
+            return jsonify({'error': 'Document title is required'}), 400
 
-    doc = ProjectDocument(
-        project_id=project.id,
-        title=title,
-        doc_type=doc_type,
-        filename=filename,
-        file_path=f"uploads/{filename}",
-        file_size_display=file_size,
-        is_downloadable=True
-    )
+        doc = ProjectDocument(
+            project_id=project.id,
+            title=title,
+            doc_type=doc_type,
+            filename=filename,
+            file_path=f"uploads/{filename}",
+            file_size_display=file_size,
+            is_downloadable=True
+        )
+
     db.session.add(doc)
     db.session.commit()
 
@@ -275,6 +312,43 @@ def add_project_document(project_id):
         'message': 'Document attached to project successfully',
         'document': doc.to_dict()
     }), 201
+
+
+# ---------------- TEAM ACCOUNTS (OFFICE PORTAL) ---------------- #
+
+@admin_bp.route('/team', methods=['GET'])
+def list_team_members():
+    auth_err = require_admin_or_architect()
+    if auth_err: return auth_err
+
+    members = User.query.filter(User.role.in_(STAFF_ROLES)).order_by(User.created_at.desc()).all()
+    return jsonify({'members': [m.to_dict() for m in members]})
+
+
+@admin_bp.route('/team', methods=['POST'])
+def create_team_member():
+    if session.get('user_role') not in ['admin', 'management']:
+        return jsonify({'error': 'Admin or Management privileges required to add team members'}), 403
+
+    data = request.get_json() or {}
+    name = (data.get('name') or '').strip()
+    email = (data.get('email') or '').strip().lower()
+    phone = (data.get('phone') or '').strip()
+    role = (data.get('role') or 'engineer').strip().lower()
+    password = data.get('password') or ''
+
+    if not name or not email or not password:
+        return jsonify({'error': 'Name, email, and password are required'}), 400
+    if role not in ['architect', 'engineer', 'management', 'admin']:
+        return jsonify({'error': 'Role must be engineer, architect, management, or admin'}), 400
+    if User.query.filter_by(email=email).first():
+        return jsonify({'error': 'An account with this email already exists'}), 400
+
+    user = User(name=name, email=email, phone=phone, role=role)
+    user.set_password(password)
+    db.session.add(user)
+    db.session.commit()
+    return jsonify({'message': f'{role.title()} account created for {name}', 'member': user.to_dict()}), 201
 
 
 # ---------------- SERVICE & CONTENT EDITOR (CMS) ---------------- #
