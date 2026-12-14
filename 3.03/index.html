@@ -1310,55 +1310,53 @@
           </p>
         </div>
 
-        <!-- Logged-Out Auth View -->
+        <!-- Logged-Out Auth View (Passwordless: Name + Mobile, or Mobile + File/GBA No.) -->
         <div id="portal-auth-view" class="portal-card">
           <div class="portal-auth-tabs">
-            <button type="button" id="tab-auth-register" class="portal-auth-tab active">Create New Account</button>
-            <button type="button" id="tab-auth-login" class="portal-auth-tab">Login to Existing Account</button>
+            <button type="button" id="tab-auth-register" class="portal-auth-tab active">New Client (Name + Mobile)</button>
+            <button type="button" id="tab-auth-login" class="portal-auth-tab">Track Existing Project (Mobile + File No.)</button>
           </div>
 
-          <!-- Register Form -->
+          <!-- Passwordless Quick Start Form -->
           <form id="portal-register-form" class="portal-form" onsubmit="return false;">
+            <p style="font-size: 0.875rem; color: var(--text-muted); margin: 0 0 1rem;">
+              No password needed. Enter your Name and confirmed 10-digit Mobile Number to start your project.
+            </p>
             <div class="estimator-grid">
               <div class="form-group" style="margin-bottom: 0;">
                 <label for="reg-name" class="form-label">Full Name <span class="req">*</span></label>
                 <input type="text" id="reg-name" class="form-input" placeholder="e.g. Ramesh Kumar" required>
               </div>
               <div class="form-group" style="margin-bottom: 0;">
-                <label for="reg-phone" class="form-label">Mobile Number <span class="req">*</span></label>
+                <label for="reg-phone" class="form-label">Confirmed Mobile Number <span class="req">*</span></label>
                 <input type="tel" id="reg-phone" class="form-input" placeholder="e.g. 98450 12345" required>
-              </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label for="reg-email" class="form-label">Email Address <span class="req">*</span></label>
-                <input type="email" id="reg-email" class="form-input" placeholder="you@example.com" required>
-              </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label for="reg-password" class="form-label">Password <span class="req">*</span></label>
-                <input type="password" id="reg-password" class="form-input" placeholder="Minimum 6 characters" minlength="6" required>
               </div>
             </div>
             <div style="margin-top: 1.25rem;">
               <button type="submit" id="btn-register-submit" class="btn-submit-api">
-                <span>✨ Create Account &amp; Continue</span>
+                <span>✨ Continue to Project Setup &rarr;</span>
               </button>
             </div>
           </form>
 
-          <!-- Login Form -->
+          <!-- Returning Client Login (Mobile + File/GBA No.) -->
           <form id="portal-login-form" class="portal-form" style="display: none;" onsubmit="return false;">
+            <p style="font-size: 0.875rem; color: var(--text-muted); margin: 0 0 1rem;">
+              Enter your registered Mobile Number and the File / GBA Number allotted to your project.
+            </p>
             <div class="estimator-grid">
               <div class="form-group" style="margin-bottom: 0;">
-                <label for="login-email" class="form-label">Email Address <span class="req">*</span></label>
-                <input type="email" id="login-email" class="form-input" placeholder="you@example.com" required>
+                <label for="login-phone" class="form-label">Mobile Number <span class="req">*</span></label>
+                <input type="tel" id="login-phone" class="form-input" placeholder="e.g. 98450 12345" required>
               </div>
               <div class="form-group" style="margin-bottom: 0;">
-                <label for="login-password" class="form-label">Password <span class="req">*</span></label>
-                <input type="password" id="login-password" class="form-input" placeholder="Enter your password" required>
+                <label for="login-file-no" class="form-label">File / GBA Number <span class="req">*</span></label>
+                <input type="text" id="login-file-no" class="form-input" placeholder="e.g. SSE-20261214-ABCD or GBA-..." required>
               </div>
             </div>
             <div style="margin-top: 1.25rem;">
               <button type="submit" id="btn-login-submit" class="btn-submit-api">
-                <span>🔓 Log In to Portal</span>
+                <span>🔓 View My Project</span>
               </button>
             </div>
           </form>

@@ -191,6 +191,7 @@ def update_project_stage(project_id):
     new_stage = data.get('stage')
     remarks = data.get('remarks', '')
     assigned_architect = (data.get('assigned_architect') or '').strip()
+    new_ref_no = (data.get('reference_no') or '').strip()
 
     valid_stages = [
         'Client Intake Submitted', 'Sketch & Document Review',
@@ -213,6 +214,10 @@ def update_project_stage(project_id):
 
     project.current_stage = new_stage
     project.completion_percent = stage_percentages.get(new_stage, 50)
+    if new_ref_no and new_ref_no != project.reference_no:
+        if Project.query.filter(Project.reference_no == new_ref_no, Project.id != project.id).first():
+            return jsonify({'error': f'File / GBA Number "{new_ref_no}" is already assigned to another project.'}), 400
+        project.reference_no = new_ref_no
     if assigned_architect:
         project.assigned_architect = assigned_architect
     if remarks:

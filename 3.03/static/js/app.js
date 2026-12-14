@@ -647,7 +647,9 @@ function initClientPortal() {
       authView.style.display = 'none';
       dashView.style.display = 'block';
       if (userNameEl) userNameEl.textContent = `Welcome, ${user.name}`;
-      if (userEmailEl) userEmailEl.textContent = `(${user.email})`;
+      if (userEmailEl) {
+        userEmailEl.textContent = user.phone ? `(Mobile: ${user.phone})` : `(${user.email})`;
+      }
       loadMyProjects();
     } else {
       authView.style.display = 'block';
@@ -710,51 +712,49 @@ function initClientPortal() {
     .then(res => setLoggedIn(res.authenticated ? res.user : null))
     .catch(() => setLoggedIn(null));
 
-  // Register
+  // Passwordless Quick Start (Name + Mobile)
   regForm?.addEventListener('submit', async () => {
     const name = document.getElementById('reg-name')?.value.trim();
     const phone = document.getElementById('reg-phone')?.value.trim();
-    const email = document.getElementById('reg-email')?.value.trim();
-    const password = document.getElementById('reg-password')?.value || '';
     const btn = document.getElementById('btn-register-submit');
-    if (!name || !email || !password) {
-      showBanner(authMsg, false, 'Please fill in Name, Email, and Password.');
+    if (!name || !phone || phone.replace(/\D/g, '').length < 10) {
+      showBanner(authMsg, false, 'Please enter your Full Name and a valid 10-digit Mobile Number.');
       return;
     }
     if (btn) btn.disabled = true;
     try {
-      const res = await apiFetch('/auth/register', {
+      const res = await apiFetch('/auth/client-start', {
         method: 'POST',
-        body: JSON.stringify({ name, phone, email, password })
+        body: JSON.stringify({ name, phone })
       });
-      showToast('✅ Account created!');
+      showToast('✅ Welcome! You can now submit your project.');
       setLoggedIn(res.user);
     } catch (err) {
-      showBanner(authMsg, false, err.message || 'Registration failed.');
+      showBanner(authMsg, false, err.message || 'Could not start session.');
     } finally {
       if (btn) btn.disabled = false;
     }
   });
 
-  // Login
+  // Returning Client Login (Mobile + File/GBA Number)
   loginForm?.addEventListener('submit', async () => {
-    const email = document.getElementById('login-email')?.value.trim();
-    const password = document.getElementById('login-password')?.value || '';
+    const phone = document.getElementById('login-phone')?.value.trim();
+    const file_no = document.getElementById('login-file-no')?.value.trim();
     const btn = document.getElementById('btn-login-submit');
-    if (!email || !password) {
-      showBanner(authMsg, false, 'Please enter your Email and Password.');
+    if (!phone || phone.replace(/\D/g, '').length < 10 || !file_no) {
+      showBanner(authMsg, false, 'Please enter your 10-digit Mobile Number and File / GBA Number.');
       return;
     }
     if (btn) btn.disabled = true;
     try {
-      const res = await apiFetch('/auth/login', {
+      const res = await apiFetch('/auth/client-login', {
         method: 'POST',
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ phone, file_no })
       });
-      showToast('✅ Logged in!');
+      showToast('✅ Signed in!');
       setLoggedIn(res.user);
     } catch (err) {
-      showBanner(authMsg, false, err.message || 'Invalid email or password.');
+      showBanner(authMsg, false, err.message || 'Mobile or File / GBA Number did not match.');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -795,8 +795,9 @@ function initClientPortal() {
       const resp = await fetch(`${API_BASE}/client/projects`, { method: 'POST', body: fd });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
-      showBanner(projectMsg, true, `✅ ${data.message}`);
-      showToast('✅ Project submitted!');
+      const ref = data.project?.reference_no || '';
+      showBanner(projectMsg, true, `✅ ${data.message} — Save your File Number (${ref}) to log back in anytime with your Mobile Number.`);
+      showToast(`✅ Project submitted! File No: ${ref}`);
       projectForm.reset();
       loadMyProjects();
     } catch (err) {

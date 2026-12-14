@@ -209,6 +209,10 @@ function renderProjects() {
 
         <div class="office-controls-row">
           <div>
+            <label class="form-label" style="font-size:0.75rem;">File / GBA Number</label>
+            <input type="text" class="form-input proj-ref-input" value="${esc(p.reference_no || '')}" placeholder="e.g. GBA-2026-1042">
+          </div>
+          <div>
             <label class="form-label" style="font-size:0.75rem;">Stage</label>
             <select class="form-select proj-stage-sel">${stageOpts}</select>
           </div>
@@ -247,6 +251,7 @@ function renderProjects() {
         await api(`/admin/projects/${pid}/stage`, {
           method: 'PATCH',
           body: JSON.stringify({
+            reference_no: card.querySelector('.proj-ref-input').value.trim(),
             stage: card.querySelector('.proj-stage-sel').value,
             assigned_architect: card.querySelector('.proj-arch-input').value.trim(),
             remarks: card.querySelector('.proj-note-input').value.trim()
